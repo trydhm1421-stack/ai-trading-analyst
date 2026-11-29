@@ -17,7 +17,7 @@ export default async (req)=>{
       const response=selected===result.options?.[0]?.expirationDate?initial:await (async()=>{const x=await fetch(root+"?date="+selected,{headers:{"user-agent":"Mozilla/5.0","accept":"application/json"},signal:AbortSignal.timeout(10000)});if(!x.ok)throw new Error("تعذر جلب تاريخ الانتهاء المحدد.");return x.json();})();
       const chain=response?.optionChain?.result?.[0]?.options?.[0];
       if(!chain)throw new Error("سلسلة الخيارات غير متاحة.");
-      const map=(c,type)=>({contract:c.contractSymbol,type,strike:c.strike,bid:c.bid??null,ask:c.ask??null,last:c.lastPrice??null,volume:c.volume??0,openInterest:c.openInterest??0,iv:c.impliedVolatility??null,greeks:null});
+      const map=(c,type)=>({contract:c.contractSymbol,type,strike:c.strike,bid:c.bid??null,ask:c.ask??null,last:c.lastPrice??null,volume:c.volume??null,openInterest:c.openInterest??null,iv:c.impliedVolatility??null,greeks:null});
       return json({ok:true,configured:true,source:"Yahoo Finance (مجاني؛ التغطية والتأخير غير مضمونين)",greeksAvailable:false,notice:"المصدر المجاني لا يوفر Greeks موثوقة في هذه الاستجابة؛ لم يتم اختلاقها.",expiration:new Date(selected*1000).toISOString().slice(0,10),expirations:dates.map(x=>new Date(x*1000).toISOString().slice(0,10)),calls:(chain.calls||[]).map(c=>map(c,"call")),puts:(chain.puts||[]).map(c=>map(c,"put")),fetchedAt:new Date().toISOString()});
     }catch(e){return json({ok:false,configured:false,source:"Yahoo Finance",error:e.message,notice:"لم يتم عرض بيانات بديلة أو تقديرية."},200);}
   }
@@ -33,7 +33,7 @@ export default async (req)=>{
     if(!ch.ok)throw new Error(`Tradier chain HTTP ${ch.status}`);
     const list=[].concat((await ch.json())?.options?.option??[]);
     if(!list.length)throw new Error("Tradier لم يرجع عقوداً متاحة لهذا الرمز وتاريخ الانتهاء.");
-    const map=c=>({contract:c.symbol,type:c.option_type,strike:c.strike,bid:c.bid??null,ask:c.ask??null,last:c.last??null,volume:c.volume??0,openInterest:c.open_interest??0,iv:c.greeks?.mid_iv??null,greeks:c.greeks?{delta:c.greeks.delta,gamma:c.greeks.gamma,theta:c.greeks.theta,vega:c.greeks.vega}:null});
+    const map=c=>({contract:c.symbol,type:c.option_type,strike:c.strike,bid:c.bid??null,ask:c.ask??null,last:c.last??null,volume:c.volume??null,openInterest:c.open_interest??null,iv:c.greeks?.mid_iv??null,greeks:c.greeks?{delta:c.greeks.delta,gamma:c.greeks.gamma,theta:c.greeks.theta,vega:c.greeks.vega}:null});
     return json({ok:true,configured:true,source:"Tradier",expiration,expirations:dates,calls:list.filter(x=>x.option_type==="call").map(map),puts:list.filter(x=>x.option_type==="put").map(map),fetchedAt:new Date().toISOString()});
   }catch(e){return json({ok:false,error:e.message},502);}
 };
