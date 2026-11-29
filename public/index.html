@@ -54,26 +54,23 @@ $("loadStatus").onclick=async()=>{const o=$("sourceOutput");try{const j=await ap
 $("simulate").onclick=()=>{const m=Number($("simMove").value)/100,d=Number($("simDelta").value),g=Number($("simGamma").value);$("simOutput").textContent="التغير النظري المبسط (Delta + Gamma): "+(d*m+.5*g*m*m*10000).toFixed(4)+" وحدة نسبية. لا يمثل سعراً حقيقياً لعقد ولا يشمل Theta أو Vega.";};
 
 async function runInsights(){
- const o=$("insightsOutput");o.textContent="جارٍ جمع معطيات السوق…";
+ const o=$("insightsOutput");o.textContent="جارٍ جمع الأخبار والأسعار والتاريخ الفني…";
  try{
-  const j=await api("/.netlify/functions/market?action=overview"),q=j.quotes||{};
-  const good=k=>q[k]?.ok?q[k].data:null,sp=good("SPX"),nd=good("NDX"),vx=good("VIX"),nv=good("NVDA");
-  const lines=[],risks=[];
-  if(sp)lines.push("S&P 500: "+fmt(sp.price)+"، التغير "+(sp.changePct==null?"غير متاح":fmt(sp.changePct)+"%"));
-  if(nd)lines.push("ناسداك 100: "+fmt(nd.price)+"، التغير "+(nd.changePct==null?"غير متاح":fmt(nd.changePct)+"%"));
-  if(vx)lines.push("VIX: "+fmt(vx.price));
-  if(nv)lines.push("إنفيديا: "+fmt(nv.price)+"، التغير "+(nv.changePct==null?"غير متاح":fmt(nv.changePct)+"%"));
-  let read="المعطيات غير كافية لتكوين قراءة متماسكة.";
-  if(sp&&nd&&vx){
-   const up=sp.changePct>0&&nd.changePct>0,down=sp.changePct<0&&nd.changePct<0;
-   if(up&&vx.changePct<0)read="في القراءات المتاحة، المؤشران الرئيسيان مرتفعان وVIX منخفض نسبياً؛ هذا يصف جلسة أكثر ميلاً للمخاطرة، ولا يضمن استمرارها.";
-   else if(down&&vx.changePct>0)read="في القراءات المتاحة، المؤشران الرئيسيان منخفضان وVIX مرتفع؛ هذا يصف جلسة تتسم بالحذر وارتفاع التقلب.";
-   else read="الإشارات متباينة بين المؤشرات والتقلب؛ الأفضل وصف الحالة بأنها غير حاسمة حتى تتضح البيانات.";
-  }
-  if(!sp||!nd||!vx)risks.push("بعض المؤشرات الأساسية غير متاحة.");
-  if([sp,nd,vx,nv].filter(Boolean).some(x=>x.feed==="delayed_or_unknown"||x.feed==="delayed"))risks.push("توقيت بعض البيانات متأخر أو غير مؤكد.");
-  o.innerHTML="<b>القراءة الوصفية الحالية</b><p>"+esc(read)+"</p><b>المعطيات المستلمة</b><ul>"+(lines.length?lines.map(x=>"<li>"+esc(x)+"</li>").join(""):"<li>لا توجد بيانات كافية.</li>")+"</ul><b>السيناريوهات التي تستحق المتابعة</b><ul><li>سيناريو استمرار الاتجاه: يتطلب تأكيداً من استمرار حركة المؤشرات واتساع المشاركة.</li><li>سيناريو انعكاس الاتجاه: يتطلب ظهور تغير واضح في الأسعار والتقلب.</li><li>سيناريو التذبذب: يظل وارداً عندما تتعارض إشارات المؤشرات.</li></ul><b>حدود القراءة</b><ul>"+(risks.length?risks.map(x=>"<li>"+esc(x)+"</li>").join(""):"<li>تحقق من وقت آخر تحديث ومصدر كل قراءة.</li>")+"</ul><p class='small'>وقت جمع البيانات: "+new Date(j.fetchedAt).toLocaleString("ar-SA")+" — هذه قراءة تعليمية آلية وليست توصية تداول أو توقعاً مضموناً.</p>";
- }catch(e){o.textContent="تعذر بناء التحليل: "+e.message;}
+  const [market,news]=await Promise.all([api("/.netlify/functions/market?action=overview"),api("/.netlify/functions/news?topic=all")]);
+  const q=market.quotes||{},good=k=>q[k]?.ok?q[k].data:null,sp=good("SPX"),nd=good("NDX"),vx=good("VIX"),nv=good("NVDA");
+  const histories=await Promise.all(["SPX","NDX","NVDA"].map(async k=>{try{const h=await api("/.netlify/functions/market?action=history&symbol="+k+"&range=6mo&interval=1d");return [k,h.data.rows||[]];}catch{return [k,[]];}}));
+  const hist=Object.fromEntries(histories),lines=[],risks=[];
+  for(const [k,v] of [["S&P 500",sp],["ناسداك 100",nd],["VIX",vx],["إنفيديا",nv]])if(v)lines.push(k+": "+fmt(v.price)+(v.changePct==null?"":" ("+(v.changePct>0?"+":"")+fmt(v.changePct)+"%)"));
+  const technical=Object.entries(hist).map(([k,rows])=>{const c=rows.map(x=>x.c),lv=levels(rows);return {k,c,lv};});
+  let direction="الإشارات غير مكتملة أو متعارضة؛ لا يمكن ترجيح اتجاه واحد من البيانات المتاحة.";
+  if(sp&&nd&&vx){if(sp.changePct>0&&nd.changePct>0&&vx.changePct<0)direction="القراءات الحالية تميل إلى تحسن شهية المخاطرة خلال الفترة المرصودة، مع ضرورة التحقق من توقيت البيانات.";else if(sp.changePct<0&&nd.changePct<0&&vx.changePct>0)direction="القراءات الحالية تميل إلى الحذر وارتفاع التقلب خلال الفترة المرصودة.";else direction="هناك تباين بين حركة المؤشرات وVIX؛ القراءة الحالية غير حاسمة.";}
+  if(!sp||!nd||!vx)risks.push("بيانات مؤشر أو أكثر غير متاحة.");
+  if([sp,nd,vx,nv].filter(Boolean).some(x=>x.feed==="delayed_or_unknown"||x.feed==="delayed"))risks.push("توقيت بعض الأسعار متأخر أو غير مؤكد.");
+  const technicalHtml=technical.map(t=>"<li><b>"+t.k+"</b>: آخر إغلاق "+fmt(t.c.at(-1))+"، RSI14 "+fmt(rsi(t.c))+"، الدعم "+fmt(t.lv?.support)+"، المقاومة "+fmt(t.lv?.resistance)+"</li>").join("");
+  const headlines=(news.items||[]).slice(0,6).map(v=>"<li><a href=\""+esc(v.url)+"\" target=\"_blank\" rel=\"noopener noreferrer\">"+esc(v.titleAr||v.title)+"</a><div class=\"small\">"+esc(v.source)+" · "+(v.publishedAt?new Date(v.publishedAt).toLocaleString("ar-SA"):"تاريخ غير متاح")+"</div></li>").join("");
+  const missing=(news.items||[]).filter(v=>!v.translated).length;
+  o.innerHTML="<b>قراءة السوق من البيانات المستلمة</b><p>"+esc(direction)+"</p><b>الأسعار والمؤشرات</b><ul>"+(lines.length?lines.map(x=>"<li>"+esc(x)+"</li>").join(""):"<li>لا توجد قراءات متاحة.</li>")+"</ul><b>المستويات الفنية التاريخية</b><ul>"+(technicalHtml||"<li>لا توجد بيانات تاريخية كافية.</li>")+"</ul><b>أحدث الأخبار المتاحة</b><ul>"+(headlines||"<li>لم تصل أخبار.</li>")+"</ul><b>سيناريوهات المتابعة التعليمية</b><ul><li>استمرار الاتجاه: يتطلب استمرار حركة المؤشرات وتأكيدها عبر بيانات تاريخية وحجم تداول.</li><li>انعكاس أو تراجع: يتطلب تغيراً في الإغلاقات وكسر مستويات فنية، لا مجرد حركة لحظية.</li><li>تذبذب جانبي: يبقى وارداً عندما تتعارض إشارات المؤشرات أو تتراجع جودة البيانات.</li></ul><b>قيود وبيانات ناقصة</b><ul>"+(risks.length?risks.map(x=>"<li>"+esc(x)+"</li>").join(""):"<li>راجع توقيت كل مصدر قبل تفسير القراءة.</li>")+"<li>"+missing+" خبر/أخبار لم تتوفر لها ترجمة في هذه الاستجابة.</li><li>لا تتوفر Greeks مجانية موثوقة ضمن التقرير؛ لن يتم اختلاقها.</li></ul><p class='small'>وقت الجمع: "+new Date(market.fetchedAt).toLocaleString("ar-SA")+" — تحليل وصفي آلي، لا يقدم أوامر تداول أو توصيات شخصية.</p>";
+ }catch(e){o.textContent="تعذر بناء التقرير: "+e.message;}
 }
 $("runInsights").onclick=runInsights;
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));refresh();loadNews();loadNvda();
