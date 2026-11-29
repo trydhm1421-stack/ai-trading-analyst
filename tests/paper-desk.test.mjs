@@ -29,3 +29,15 @@ test("paper desk has daily-loss and drawdown kill switches",()=>{
 test("paper desk supports NVDA, SPY, QQQ alongside index assets",()=>{
   for(const symbol of ["SPX","NDX","NVDA","SPY","QQQ"]) assert.ok(source.includes('"'+symbol+'"'));
 });
+
+test("paper desk includes regime classification and manual event guard",()=>{
+  assert.match(source,/function classifyRegime/);
+  assert.match(source,/High volatility/);
+  assert.match(source,/function addEvent/);
+  assert.match(source,/45\*60\*1000/);
+});
+test("paper desk requires a written hypothesis and failure case",()=>{
+  assert.match(source,/pdHypothesis/);
+  assert.match(source,/pdWhoLoses/);
+  assert.match(source,/config\.hypothesis\.length>=20&&config\.whoLoses\.length>=8/);
+});
