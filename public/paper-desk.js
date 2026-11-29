@@ -115,7 +115,8 @@ function render(){
  $("pdSave").onclick=()=>{
   const value=id=>$(id).value,number=id=>Number(value(id));
   const next={lab:value("pdLab"),markets:value("pdMarkets"),hypothesis:value("pdHypothesis").trim(),whoLoses:value("pdWhoLoses").trim(),timezone:value("pdTz"),bankroll:number("pdBank"),risk:number("pdRisk"),daily:number("pdDaily"),drawdown:number("pdDD"),leverage:number("pdLev"),maxTrades:number("pdTrades"),fees:number("pdFees"),slippage:number("pdSlip"),morning:value("pdMorning"),evening:value("pdEvening"),strategy:value("pdStrategy"),experience:value("pdExperience")};
-  if(!(next.hypothesis.length>=20&&next.whoLoses.length>=8)){alert("اكتب فرضية واضحة لا تقل عن 20 حرفاً، وحدد من يخسر أو متى تفشل الاستراتيجية.");return;}\n  if(!(next.bankroll>=100&&next.risk>0&&next.risk<=1&&next.daily>0&&next.daily<=3&&next.drawdown>0&&next.drawdown<=15&&next.leverage>=1&&next.leverage<=2&&next.maxTrades>=1&&next.maxTrades<=10&&next.fees>=0&&next.slippage>=0)){alert("تجاوزت أحد حدود الحماية؛ لم يتم الحفظ.");return;}
+  if(!(next.hypothesis.length>=20&&next.whoLoses.length>=8)){alert("اكتب فرضية واضحة لا تقل عن 20 حرفاً، وحدد من يخسر أو متى تفشل الاستراتيجية.");return;}
+  if(!(next.bankroll>=100&&next.risk>0&&next.risk<=1&&next.daily>0&&next.daily<=3&&next.drawdown>0&&next.drawdown<=15&&next.leverage>=1&&next.leverage<=2&&next.maxTrades>=1&&next.maxTrades<=10&&next.fees>=0&&next.slippage>=0)){alert("تجاوزت أحد حدود الحماية؛ لم يتم الحفظ.");return;}
   state.config=next;if(state.equity===0){state.equity=next.bankroll;state.peak=next.bankroll;}save();render();
  };
  $("pdScan").onclick=scan;
