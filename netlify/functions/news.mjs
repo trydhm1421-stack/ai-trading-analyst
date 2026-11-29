@@ -1,13 +1,27 @@
 const json=(data,code=200)=>new Response(JSON.stringify(data),{status:code,headers:{"content-type":"application/json; charset=utf-8","cache-control":"public, max-age=300"}});
+const translationCache=new Map();
+async function translateText(text){
+  const input=String(text||"").trim();
+  if(!input)return "";
+  if(translationCache.has(input))return translationCache.get(input);
+  const url="https://api.mymemory.translated.net/get?q="+encodeURIComponent(input)+"&langpair=en|ar";
+  const r=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{"accept":"application/json"}});
+  if(!r.ok)throw new Error("MyMemory HTTP "+r.status);
+  const data=await r.json();
+  const translated=data?.responseData?.translatedText;
+  if(!translated||Number(data?.responseStatus)!==200)throw new Error(data?.responseDetails||"Translation unavailable");
+  const clean=cleanText(translated);
+  translationCache.set(input,clean);
+  return clean;
+}
 async function translateBatch(items){
-  const key=process.env.GOOGLE_TRANSLATE_API_KEY;
-  if(!key)return {items:items.map(x=>({...x,translated:false})),translationConfigured:false};
-  const texts=items.flatMap(x=>[x.title,x.summary||""]);
-  const r=await fetch("https://translation.googleapis.com/language/translate/v2?key="+encodeURIComponent(key),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({q:texts,source:"en",target:"ar",format:"text"}),signal:AbortSignal.timeout(12000)});
-  if(!r.ok)throw new Error("Translation provider HTTP "+r.status);
-  const data=await r.json(),translated=data?.data?.translations||[];
-  if(translated.length!==texts.length)throw new Error("Incomplete translation response");
-  return {items:items.map((x,i)=>({...x,titleAr:translated[i*2].translatedText,summaryAr:translated[i*2+1].translatedText,translated:true})),translationConfigured:true};
+  const results=await Promise.all(items.map(async item=>{
+    try{
+      const [titleAr,summaryAr]=await Promise.all([translateText(item.title),translateText(item.summary||"")]);
+      return {...item,titleAr,summaryAr,translated:true};
+    }catch(error){return {...item,translated:false,translationError:"تعذرت الترجمة حالياً"};}
+  }));
+  return {items:results,translationConfigured:true,translationProvider:"MyMemory"};
 }
 const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
 function cleanText(value){
