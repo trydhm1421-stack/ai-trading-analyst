@@ -45,7 +45,8 @@ function backtest(rows,strategy,symbol,fees,slippage,start=51){
  }
  const returns=trades.map(t=>t.ret),wins=returns.filter(x=>x>0).length;
  const positive=returns.filter(x=>x>0).reduce((a,b)=>a+b,0),negative=Math.abs(returns.filter(x=>x<0).reduce((a,b)=>a+b,0));
- const winningR=trades.filter(t=>t.R>0).map(t=>t.R),losingR=trades.filter(t=>t.R<0).map(t=>Math.abs(t.R));\n return {trades,count:trades.length,returns,winRate:returns.length?wins/returns.length:null,avgWinR:avg(winningR),avgLossR:avg(losingR),avgR:avg(trades.map(t=>t.R)),totalReturn:equity-1,maxDrawdown:maxDrawdown(returns),profitFactor:negative?positive/negative:null,sharpe:sd(returns)?avg(returns)/sd(returns)*Math.sqrt(returns.length):null};
+ const winningR=trades.filter(t=>t.R>0).map(t=>t.R),losingR=trades.filter(t=>t.R<0).map(t=>Math.abs(t.R));
+ return {trades,count:trades.length,returns,winRate:returns.length?wins/returns.length:null,avgWinR:avg(winningR),avgLossR:avg(losingR),avgR:avg(trades.map(t=>t.R)),totalReturn:equity-1,maxDrawdown:maxDrawdown(returns),profitFactor:negative?positive/negative:null,sharpe:sd(returns)?avg(returns)/sd(returns)*Math.sqrt(returns.length):null};
 }
 function bootstrapSharpe(returns,rounds=500){
  if(returns.length<2)return [];
