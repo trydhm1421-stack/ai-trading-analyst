@@ -15,13 +15,14 @@ async function translateText(text){
   return clean;
 }
 async function translateBatch(items){
-  const results=await Promise.all(items.map(async item=>{
+  const selected=items.slice(0,10);
+  const results=await Promise.all(selected.map(async item=>{
     try{
-      const [titleAr,summaryAr]=await Promise.all([translateText(item.title),translateText(item.summary||"")]);
+      const [titleAr,summaryAr]=await Promise.all([translateText(item.title),translateText((item.summary||"").slice(0,180))]);
       return {...item,titleAr,summaryAr,translated:true};
     }catch(error){return {...item,translated:false,translationError:"تعذرت الترجمة حالياً"};}
   }));
-  return {items:results,translationConfigured:true,translationProvider:"MyMemory"};
+  return {items:[...results,...items.slice(10).map(item=>({...item,translated:false,translationError:"لم تتم ترجمة هذا الخبر لتقليل استهلاك الحصة المجانية"}))],translationConfigured:true,translationProvider:"MyMemory"};
 }
 const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
 function cleanText(value){
