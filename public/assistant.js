@@ -318,3 +318,29 @@
       const alertBox = t.exitSignal
         ? `<div class="notice" style="margin-top:10px;border-color:#ff7d86;background:#3a1a1a;color:#ffb4b8">
              <b>
+
+             تنبيه متابعة:</b> ${esc(t.exitReason)}
+           </div>`
+        : "";
+      const priceLine = t.lastPrice ? '<div class="row"><span>آخر سعر من المصدر</span><b>' + fmt(t.lastPrice) + '</b></div>' : "";
+      return '<div class="card" style="margin-bottom:12px"><div class="row"><b>' + esc(t.symbol) + '</b><span class="' + profitClass + '">' + pct(t.profitPct) + '</span></div>' +
+        '<div class="row"><span>الدخول / الوقف الأولي</span><b>' + fmt(t.entry) + ' / ' + fmt(t.initialStop) + '</b></div>' +
+        '<div class="row"><span>حالة الوقف المتحرك</span><b>' + trailStatus + '</b></div>' + priceLine + alertBox +
+        '<div class="field"><label>سعر الإغلاق الافتراضي بعد التحقق</label><input id="close-' + esc(t.id) + '" type="number" step="0.01" placeholder="أدخل سعر الإغلاق"></div>' +
+        '<button class="secondary" data-close="' + esc(t.id) + '">إغلاق سجل المحاكاة</button></div>';
+    }).join("");
+    root.querySelectorAll("[data-close]").forEach(btn => { btn.onclick = () => closeTrade(btn.dataset.close, $("close-" + btn.dataset.close)?.value); });
+  }
+  function renderClosedTrades() {
+    const root = $("asstClosedTrades"); if (!root) return;
+    if (!state.closedTrades.length) { root.innerHTML = "<p class='small'>لا توجد سجلات مغلقة بعد.</p>"; return; }
+    root.innerHTML = state.closedTrades.slice(0,10).map(t => '<div class="row"><span>' + esc(t.symbol) + ' · ' + new Date(t.closedAt).toLocaleString("ar-SA") + '</span><b class="' + ((t.pnlPct||0)>=0?"positive":"negative") + '">' + pct(t.pnlPct) + '</b></div>').join("");
+  }
+  function renderSettings() {
+    const root = $("asstSettings"); if (!root) return;
+    root.innerHTML = '<div class="row"><span>الرموز</span><b>' + esc(state.settings.symbols.join("، ")) + '</b></div><div class="row"><span>الوقف الأولي</span><b>' + fmt(state.settings.initialStopPct) + '%</b></div><div class="row"><span>تفعيل الوقف المتحرك بعد ربح</span><b>' + fmt(state.settings.trailActivatePct) + '%</b></div><div class="row"><span>مسافة الوقف المتحرك</span><b>' + fmt(state.settings.trailDistancePct) + '%</b></div><p class="small">متابعة تعليمية افتراضية فقط؛ لا يتم إرسال أوامر إلى وسيط.</p>';
+  }
+  function renderAll(){renderSignals();renderOpenTrades();renderClosedTrades();renderSettings();}
+  function bind(){ $("asstScan")?.addEventListener("click",runScan); $("asstRefreshTrades")?.addEventListener("click",updateOpenTrades); $("asstManualOpen")?.addEventListener("click",manualOpenTrade); renderAll(); runScan(); setInterval(updateOpenTrades,CONFIG.pollIntervalMs); }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind,{once:true});else bind();
+})();
