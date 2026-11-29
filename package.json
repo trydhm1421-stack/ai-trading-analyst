@@ -1,0 +1,15 @@
+{
+  "name": "ai-trading-analyst",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Arabic educational US market monitoring and analysis dashboard",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "netlify dev"
+  },
+  "devDependencies": {
+    "netlify-cli": "^23.0.0"
+  }
+}
