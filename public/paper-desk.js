@@ -9,7 +9,7 @@ const sd=a=>a.length>1?Math.sqrt(avg(a.map(x=>(x-avg(a))**2))):null;
 const quantile=(a,q)=>a.length?[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*q)]:null;
 const fmt=(x,d=2)=>Number.isFinite(Number(x))?Number(x).toFixed(d):"—";
 const defaults={lab:"Alharithi EV Lab",markets:"SPX,NDX,NVDA,SPY,QQQ",timezone:"Asia/Riyadh",bankroll:"",risk:1,daily:3,drawdown:15,leverage:1,maxTrades:3,fees:2,slippage:5,strategy:"trend",hypothesis:"",whoLoses:"",experience:"beginner",morning:"08:00",evening:"20:00"};
-let state={config:{...defaults},runs:[],trades:[],killed:[],equity:0,peak:0,halted:false};
+let state={config:{...defaults},runs:[],trades:[],killed:[],events:[],equity:0,peak:0,halted:false};
 try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved)state={...state,...saved,config:{...defaults,...saved.config}};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
 const sma=(a,p,i)=>i+1<p?null:avg(a.slice(i-p+1,i+1));
@@ -19,6 +19,13 @@ function signal(rows,i,strategy,symbol){
  if(strategy==="vix")return symbol==="SPX"&&Number.isFinite(rows[i].vix)?(rows[i].vix>=30?1:rows[i].vix<15?-1:0):0;
  if(strategy==="rsi")return momentum!==null&&momentum<30?1:momentum!==null&&momentum>55?-1:0;
  return fast!==null&&slow!==null&&prevFast!==null&&prevSlow!==null&&prevFast<=prevSlow&&fast>slow?1:fast!==null&&slow!==null&&fast<slow?-1:0;
+}
+function classifyRegime(rows){
+ const closes=rows.map(x=>x.c),i=closes.length-1,ma50=sma(closes,50,i),ma200=sma(closes,200,i),prior50=sma(closes,50,i-20);
+ const returns=[];for(let k=Math.max(1,i-20);k<=i;k++)returns.push(Math.log(closes[k]/closes[k-1]));
+ const volatility=sd(returns)*Math.sqrt(252);
+ const label=volatility>=.30?"High volatility":(ma50!==null&&ma200!==null&&ma50>ma200&&prior50!==null&&ma50>prior50?"Trend":"Range");
+ return {label,annualizedVolatility:volatility};
 }
 function maxDrawdown(returns){let equity=1,peak=1,max=0;for(const r of returns){equity*=1+r;peak=Math.max(peak,equity);max=Math.max(max,(peak-equity)/peak);}return max;}
 function backtest(rows,strategy,symbol,fees,slippage,start=51){
@@ -94,6 +101,19 @@ function closeTrade(id){
  const warning=updateRiskStops();save();renderLedger();$("pdCal").innerHTML=calibration();
  $("pdTicketMsg").textContent="Paper trade closed. Realized P&L after estimated costs: $"+fmt(trade.pnl)+". "+(warning||"No real order was sent.");
 }
+function renderEvents(){
+ const root=$("pdEventList");if(!root)return;
+ root.innerHTML=state.events.length?state.events.map((event,index)=>'<div class="row"><span>'+esc(event.name)+' · '+new Date(event.at).toLocaleString()+'</span><button data-remove-event="'+index+'" class="secondary">Remove</button></div><p class="small">Source: '+esc(event.source)+'</p>').join(""):'<p class="small">No manual events entered.</p>';
+ root.querySelectorAll("[data-remove-event]").forEach(button=>button.onclick=()=>{state.events.splice(Number(button.dataset.removeEvent),1);save();renderEvents();});
+}
+function addEvent(){
+ const name=$("pdEventName").value.trim(),at=$("pdEventTime").value,source=$("pdEventSource").value.trim();
+ if(name.length<3||!at||!source.toLowerCase().startsWith("https://")){alert("أدخل اسم الحدث ووقته ورابط مصدر رسمي يبدأ بـ https://");return;}
+ const timestamp=new Date(at).getTime();if(!Number.isFinite(timestamp)){alert("وقت الحدث غير صالح.");return;}
+ state.events.push({name,at:new Date(timestamp).toISOString(),source,addedAt:new Date().toISOString()});
+ state.events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));save();renderEvents();
+ $("pdEventName").value="";$("pdEventTime").value="";$("pdEventSource").value="";
+}
 function weeklyReport(){
  const closed=state.trades.filter(t=>t.status==="CLOSED"&&Number.isFinite(t.pnl));
  const total=closed.reduce((sum,t)=>sum+t.pnl,0);
@@ -109,7 +129,7 @@ function render(){
  '<div class="section"><h2>2 · Scan, backtest & seven gates</h2><p class="small">يستخدم شموعاً يومية مغلقة ويفترض الدخول عند افتتاح الشمعة التالية. الفحص التاريخي لا يضمن نتائج مستقبلية.</p><button id="pdScan">Run scan + 7 gates</button><div id="pdStatus" class="status">لم يبدأ الفحص.</div><div id="pdResult" class="result">لا توجد نتائج بعد.</div></div>'+
  '<div class="section"><h2>3 · Paper tickets & risk controls</h2><p class="small">حدود افتراضية: مخاطرة ≤1% للصفقة، خسارة يومية محققة ≤3%، إيقاف عند تراجع الحساب 15%، رافعة ≤2x. وقف الخسارة إلزامي. حدود الخسارة اليومية تُحسب من الصفقات المغلقة فقط، ولا توجد مراقبة تلقائية للأسعار.</p>'+field("pdEntry","Paper entry price","","number")+field("pdStop","Paper stop price","","number")+field("pdTarget","Paper target price (optional)","","number")+'<button id="pdTicket">Record paper ticket</button><button id="pdHalt" style="background:#8b313a">Activate kill switch</button><button id="pdReset" class="secondary">Reset paper account</button><div id="pdTicketMsg" class="result"></div><div id="pdTradeLedger" class="result"></div></div>'+
  '<div class="section"><h2>4 · Calibration, learning & reports</h2><div id="pdCal">'+calibration()+'</div><button id="pdReport" class="secondary">Weekly calibration report</button><button id="pdExport" class="secondary">Export trades.csv</button><button id="pdKilled" class="secondary">Killed ideas / graveyard</button><div id="pdReportOut" class="result"></div></div>'+
- '<div class="section"><h2>5 · Operating rhythm & event guard</h2><div class="row"><span>Morning</span><b>Brief + paper setups</b></div><div class="row"><span>Hourly</span><b>Manual health check</b></div><div class="row"><span>Afternoon</span><b>Compare fills vs backtest</b></div><div class="row"><span>Evening / night</span><b>Research → backtest → skeptic review</b></div><div class="row"><span>Before dawn</span><b>Rank survivors + brief</b></div><p class="small">تقويم CPI/FOMC غير موصول حالياً. لا يتم اختلاق مواعيد أو منع تداول تلقائي حول الأحداث. أدخل المواعيد من المصادر الرسمية بعد التحقق.</p></div>'+
+ '<div class="section"><h2>5 · Operating rhythm & event guard</h2><div class="fields"><div class="field"><label>Economic event name</label><input id="pdEventName"></div><div class="field"><label>Event time (device local)</label><input id="pdEventTime" type="datetime-local"></div><div class="field"><label>Official source URL</label><input id="pdEventSource" type="url"></div></div><button id="pdAddEvent">Add verified event</button><div id="pdEventList" class="result"></div><div class="row"><span>Morning</span><b>Brief + paper setups</b></div><div class="row"><span>Hourly</span><b>Manual health check</b></div><div class="row"><span>Afternoon</span><b>Compare fills vs backtest</b></div><div class="row"><span>Evening / night</span><b>Research → backtest → skeptic review</b></div><div class="row"><span>Before dawn</span><b>Rank survivors + brief</b></div><p class="small">تقويم CPI/FOMC غير موصول حالياً. لا يتم اختلاق مواعيد أو منع تداول تلقائي حول الأحداث. أدخل المواعيد من المصادر الرسمية بعد التحقق.</p></div>'+
  '<div class="section"><h2>6 · Research files</h2><pre class="small">playbook.md · calendar.md · scan.md · ideas.md · killed.md · shortlist.md · strategies/ · backtests/ · trades.csv · learning.md · data/ · bot/</pre><p class="small">السجلات محفوظة محلياً في هذا المتصفح فقط؛ لا توجد مزامنة سحابية.</p></div>';
  $("pdStrategy").value=c.strategy;$("pdExperience").value=c.experience;
  $("pdSave").onclick=()=>{
@@ -122,11 +142,12 @@ function render(){
  $("pdScan").onclick=scan;
  $("pdTicket").onclick=ticket;
  $("pdHalt").onclick=()=>{state.halted=true;save();render();};
- $("pdReset").onclick=()=>{if(!confirm("سيتم مسح سجل المحاكاة المحلي. هل تريد المتابعة؟"))return;state={config:{...defaults},runs:[],trades:[],killed:[],equity:0,peak:0,halted:false};save();render();};
+ $("pdReset").onclick=()=>{if(!confirm("سيتم مسح سجل المحاكاة المحلي. هل تريد المتابعة؟"))return;state={config:{...defaults},runs:[],trades:[],killed:[],events:[],equity:0,peak:0,halted:false};save();render();};
  $("pdReport").onclick=()=>{$("pdReportOut").innerHTML=weeklyReport();};
  $("pdKilled").onclick=()=>{$("pdReportOut").innerHTML=state.killed.length?state.killed.map(x=>'<div class="row"><span>'+esc(x.idea)+'</span><b>'+esc(x.reason)+'</b></div>').join(""):"No killed ideas yet.";};
  $("pdExport").onclick=exportCsv;
- renderLedger();
+ $("pdAddEvent").onclick=addEvent;
+ renderLedger();renderEvents();
 }
 function field(id,label,value,type){return '<div class="field"><label>'+label+'</label><input id="'+id+'" type="'+(type||"text")+'" value="'+esc(value)+'"></div>';}
 async function scan(){
@@ -149,6 +170,7 @@ async function scan(){
     const recentIndex=rows.findIndex(row=>row.t>=Date.now()-365*86400000);
     const split=recentIndex>51?recentIndex:Math.floor(rows.length*.7);
     if(split>=rows.length-30)throw new Error("Insufficient out-of-sample history.");
+    const regime=classifyRegime(rows);
     const full=backtest(rows,config.strategy,symbol,config.fees,config.slippage,51);
     const oos=backtest(rows,config.strategy,symbol,config.fees,config.slippage,split);
     const doubleCosts=backtest(rows,config.strategy,symbol,config.fees*2,config.slippage*2,split);
@@ -162,14 +184,14 @@ async function scan(){
     const gates=[config.hypothesis.length>=20&&config.whoLoses.length>=8,doubleCosts.totalReturn>0,windows.length===3&&windows.every(x=>x>0),full.count>0&&full.avgR>0,quantile(monteCarlo,.05)>0,oos.totalReturn>baseline,oos.count>=100];
     const score=gates.filter(Boolean).length*10/7,ev=full.avgR;
     const pass=gates.every(Boolean)&&ev!==null&&ev>=.15&&score>=8;
-    results.push({symbol,source:history.source||"unknown",feed:history.feed||"delayed_or_unknown",count:full.count,winRate:full.winRate,ev,full,oos,doubleCosts,baseline,mc05:quantile(monteCarlo,.05),gates,score,pass});
+    results.push({symbol,regime,source:history.source||"unknown",feed:history.feed||"delayed_or_unknown",count:full.count,winRate:full.winRate,ev,full,oos,doubleCosts,baseline,mc05:quantile(monteCarlo,.05),gates,score,pass});
    }catch(error){results.push({symbol,error:error.message,pass:false});}
   }
   results.forEach(result=>{state.runs.unshift({...result,at:new Date().toISOString(),strategy:config.strategy});if(!result.pass)state.killed.unshift({idea:config.strategy+" / "+result.symbol,reason:result.error||"Gate failure / insufficient EV or sample"});});
   state.runs=state.runs.slice(0,100);state.killed=state.killed.slice(0,100);save();
   output.innerHTML=results.map(result=>{
    if(result.error)return '<div class="card"><h3>'+esc(result.symbol)+' · unavailable</h3><p>'+esc(result.error)+'</p></div>';
-   return '<div class="card"><h3>'+esc(result.symbol)+' · '+(result.pass?"Eligible for PAPER review":"NO TRADE — gates failed")+'</h3><div class="row"><span>Score</span><b>'+fmt(result.score)+'/10</b></div><div class="row"><span>EV (mean net R)</span><b>'+fmt(result.ev,3)+' R</b></div><div class="row"><span>Win rate</span><b>'+(result.winRate===null?"—":fmt(result.winRate*100)+'%')+'</b></div><div class="row"><span>Avg win / loss</span><b>'+fmt(result.full.avgWinR,2)+' R / '+fmt(result.full.avgLossR,2)+' R</b></div><div class="row"><span>Trades / win rate</span><b>'+result.count+' / '+(result.winRate===null?"—":fmt(result.winRate*100)+'%')+'</b></div><div class="row"><span>OOS / Buy & hold</span><b>'+fmt(result.oos.totalReturn*100)+'% / '+fmt(result.baseline*100)+'%</b></div><div class="row"><span>Monte Carlo 5th percentile Sharpe</span><b>'+fmt(result.mc05,3)+'</b></div><ol>'+["Hypothesis & failure case","Costs ×2","Walk-forward","Robustness","Monte Carlo","Baseline","Sample ≥100"].map((label,i)=>'<li>'+label+': <b>'+(result.gates[i]?"PASS":"FAIL")+'</b></li>').join("")+'</ol><p class="small">Hypothesis: '+esc(config.hypothesis)+' · Failure case: '+esc(config.whoLoses)+'</p><p class="small">Source: '+esc(result.source)+' · feed: '+esc(result.feed)+'. Costs are assumptions, not a live broker fee quote.</p></div>';
+   return '<div class="card"><h3>'+esc(result.symbol)+' · '+(result.pass?"Eligible for PAPER review":"NO TRADE — gates failed")+'</h3><div class="row"><span>Market regime</span><b>'+esc(result.regime.label)+' · RV '+fmt(result.regime.annualizedVolatility*100)+'%</b></div><div class="row"><span>Score</span><b>'+fmt(result.score)+'/10</b></div><div class="row"><span>EV (mean net R)</span><b>'+fmt(result.ev,3)+' R</b></div><div class="row"><span>Win rate</span><b>'+(result.winRate===null?"—":fmt(result.winRate*100)+'%')+'</b></div><div class="row"><span>Avg win / loss</span><b>'+fmt(result.full.avgWinR,2)+' R / '+fmt(result.full.avgLossR,2)+' R</b></div><div class="row"><span>Trades / win rate</span><b>'+result.count+' / '+(result.winRate===null?"—":fmt(result.winRate*100)+'%')+'</b></div><div class="row"><span>OOS / Buy & hold</span><b>'+fmt(result.oos.totalReturn*100)+'% / '+fmt(result.baseline*100)+'%</b></div><div class="row"><span>Monte Carlo 5th percentile Sharpe</span><b>'+fmt(result.mc05,3)+'</b></div><ol>'+["Hypothesis & failure case","Costs ×2","Walk-forward","Robustness","Monte Carlo","Baseline","Sample ≥100"].map((label,i)=>'<li>'+label+': <b>'+(result.gates[i]?"PASS":"FAIL")+'</b></li>').join("")+'</ol><p class="small">Hypothesis: '+esc(config.hypothesis)+' · Failure case: '+esc(config.whoLoses)+'</p><p class="small">Source: '+esc(result.source)+' · feed: '+esc(result.feed)+'. Costs are assumptions, not a live broker fee quote.</p></div>';
   }).join("");
   status.textContent="Scan complete: "+results.filter(x=>x.pass).length+" of "+results.length+" candidates eligible for manual paper review. No orders sent.";
  }catch(error){status.textContent="Safe failure: "+error.message;output.textContent="No estimated prices or invented results; no ticket created.";}
@@ -180,6 +202,8 @@ function ticket(){
  if(state.halted||!last){$("pdTicketMsg").textContent="No eligible research run or kill switch active. No ticket created.";return;}
  if(!(entry>0&&stop>0&&stop<entry)){$("pdTicketMsg").textContent="Entry and mandatory stop below entry are required.";return;}
  if(target>0&&target<=entry){$("pdTicketMsg").textContent="For a long paper ticket, target must be above entry.";return;}
+ const nearbyEvent=state.events.find(event=>Math.abs(Date.now()-Date.parse(event.at))<=30*60*1000);
+ if(nearbyEvent){$("pdTicketMsg").textContent="Entry blocked by event guard (±30 min): "+nearbyEvent.name+". Verify two independent sources and wait after the release.";return;}
  const today=localDay(new Date().toISOString()),openedToday=state.trades.filter(t=>t.openedAt&&localDay(t.openedAt)===today).length;
  if(openedToday>=Number(state.config.maxTrades)){$("pdTicketMsg").textContent="Daily paper-ticket limit reached.";return;}
  const riskBase=Math.min(Number(state.config.bankroll),Math.max(0,state.equity)),riskCash=riskBase*Number(state.config.risk)/100,unitRisk=entry-stop;
