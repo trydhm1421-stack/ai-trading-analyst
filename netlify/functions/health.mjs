@@ -1,0 +1,1 @@
+export default async ()=>new Response(JSON.stringify({ok:true,app:"AI Trading Analyst",version:"2.0.0",time:new Date().toISOString()}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
