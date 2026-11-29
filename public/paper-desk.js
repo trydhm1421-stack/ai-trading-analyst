@@ -189,7 +189,8 @@ async function scan(){
     results.push({symbol,regime,source:history.source||"unknown",feed:history.feed||"delayed_or_unknown",fetchedAt:history.fetchedAt||null,count:full.count,winRate:full.winRate,ev,full,oos,doubleCosts,baseline,mc05:quantile(monteCarlo,.05),gates,score,pass});
    }catch(error){results.push({symbol,error:error.message,pass:false});}
   }
-  results.forEach(result=>{state.runs.unshift({...result,at:new Date().toISOString(),strategy:config.strategy});if(!result.pass)state.killed.unshift({idea:config.strategy+" / "+result.symbol,reason:result.error||"Gate failure / insufficient EV or sample"});});
+  const scanAt=new Date().toISOString();
+  results.forEach(result=>{state.runs.unshift({...result,at:scanAt,strategy:config.strategy});if(!result.pass)state.killed.unshift({idea:config.strategy+" / "+result.symbol,reason:result.error||"Gate failure / insufficient EV or sample"});});
   state.runs=state.runs.slice(0,100);state.killed=state.killed.slice(0,100);save();
   output.innerHTML=results.map(result=>{
    if(result.error)return '<div class="card"><h3>'+esc(result.symbol)+' · unavailable</h3><p>'+esc(result.error)+'</p></div>';
