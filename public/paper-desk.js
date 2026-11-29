@@ -71,8 +71,10 @@ function localDay(iso){return new Date(iso).toLocaleDateString("en-CA",{timeZone
 function calibration(){
  const closed=state.trades.filter(t=>t.status==="CLOSED"&&Number.isFinite(t.pnl));
  const winRate=closed.length?closed.filter(t=>t.pnl>0).length/closed.length:null;
- const brier=closed.length?avg(closed.map(t=>(.5-(t.pnl>0?1:0))**2)):null;
- return '<div class="row"><span>Closed paper trades</span><b>'+closed.length+'</b></div><div class="row"><span>Observed win rate</span><b>'+(winRate===null?"—":fmt(winRate*100)+'%')+'</b></div><div class="row"><span>Brier score*</span><b>'+fmt(brier,3)+'</b></div><p class="small">*تقييم أولي باحتمال ثابت 50%، وليس معايرة تنبؤية مكتملة. لا يصدر حكم أداء قبل 30 صفقة مغلقة.</p>';
+ const brier=closed.length?avg(closed.map(t=>((Number.isFinite(t.predictedWin)?t.predictedWin:.5)-(t.pnl>0?1:0))**2)):null;
+ const buckets=[{label:"<40%",min:0,max:.4},{label:"40–50%",min:.4,max:.5},{label:"50–60%",min:.5,max:.6},{label:"60–70%",min:.6,max:.7},{label:"70%+",min:.7,max:1.01}];
+ const bucketRows=buckets.map(bucket=>{const rows=closed.filter(t=>{const p=Number.isFinite(t.predictedWin)?t.predictedWin:.5;return p>=bucket.min&&p<bucket.max;});const observed=rows.length?rows.filter(t=>t.pnl>0).length/rows.length:null;return '<div class="row"><span>'+bucket.label+' · n='+rows.length+'</span><b>'+(observed===null?"—":fmt(observed*100)+'% observed')+'</b></div>';}).join("");
+ return '<div class="row"><span>Closed paper trades</span><b>'+closed.length+'</b></div><div class="row"><span>Observed win rate</span><b>'+(winRate===null?"—":fmt(winRate*100)+'%')+'</b></div><div class="row"><span>Brier score (lower is better)</span><b>'+fmt(brier,3)+'</b></div><h3>Prediction calibration buckets</h3>'+bucketRows+'<p class="small">تُسجل احتمالية كل تذكرة من نتائج الاختبار خارج العينة. لا يصدر حكم أداء قبل 30 صفقة مغلقة، وتظل العينة الصغيرة غير حاسمة.</p>';
 }
 function renderLedger(){
  const root=$("pdTradeLedger");if(!root)return;
@@ -207,9 +209,12 @@ function ticket(){
  const today=localDay(new Date().toISOString()),openedToday=state.trades.filter(t=>t.openedAt&&localDay(t.openedAt)===today).length;
  if(openedToday>=Number(state.config.maxTrades)){$("pdTicketMsg").textContent="Daily paper-ticket limit reached.";return;}
  const riskBase=Math.min(Number(state.config.bankroll),Math.max(0,state.equity)),riskCash=riskBase*Number(state.config.risk)/100,unitRisk=entry-stop;
- const riskSize=Math.floor(riskCash/unitRisk),leverageSize=Math.floor(riskBase*Number(state.config.leverage)/entry),size=Math.min(riskSize,leverageSize);
- if(size<1){$("pdTicketMsg").textContent="Calculated size is zero under risk and leverage limits.";return;}
- const trade={id:"P"+Date.now(),symbol:last.symbol,entry,stop,target:target>entry?target:null,size,riskCash:size*unitRisk,openedAt:new Date().toISOString(),status:"OPEN",mode:"PAPER"};
+ const probability=Number(last.oos?.winRate),avgWin=Number(last.oos?.avgWinR),avgLoss=Number(last.oos?.avgLossR),payoff=avgLoss>0?avgWin/avgLoss:0;
+ const rawKelly=probability>0&&payoff>0?probability-(1-probability)/payoff:0;
+ const kellyFraction=Math.max(0,Math.min(.25,rawKelly*.25));
+ const riskSize=Math.floor(riskCash/unitRisk),leverageSize=Math.floor(riskBase*Number(state.config.leverage)/entry),kellySize=Math.floor(riskBase*kellyFraction/entry),size=Math.min(riskSize,leverageSize,kellySize);
+ if(size<1){$("pdTicketMsg").textContent="No ticket: fractional Kelly, risk or leverage cap gives zero size. Do not override the guard.";return;}
+ const trade={id:"P"+Date.now(),symbol:last.symbol,entry,stop,target:target>entry?target:null,size,riskCash:size*unitRisk,kellyFraction,predictedWin:probability,openedAt:new Date().toISOString(),status:"OPEN",mode:"PAPER"};
  state.trades.unshift(trade);save();$("pdTicketMsg").textContent="Paper ticket recorded locally. Size "+size+"; planned stop risk $"+fmt(trade.riskCash)+". No broker order was sent.";renderLedger();
 }
 function exportCsv(){
