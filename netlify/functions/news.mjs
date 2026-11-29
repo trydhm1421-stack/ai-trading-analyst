@@ -9,8 +9,21 @@ async function translateBatch(items){
   if(translated.length!==texts.length)throw new Error("Incomplete translation response");
   return {items:items.map((x,i)=>({...x,titleAr:translated[i*2].translatedText,summaryAr:translated[i*2+1].translatedText,translated:true})),translationConfigured:true};
 }
-const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
-function tag(xml,name){const m=xml.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+name+">","i"));return m?decode(m[1].replace(/<!\[CDATA\[|\]\]>/g,"").replace(/<[^>]+>/g," ").trim()):"";}
-async function feed(q){const url="https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=en-US&gl=US&ceid=US:en";const r=await fetch(url,{headers:{"user-agent":"Mozilla/5.0 MarketNewsReader/1.0"},signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("News provider HTTP "+r.status);const xml=await r.text();return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m=>{const x=m[1],title=tag(x,"title"),link=tag(x,"link"),source=tag(x,"source")||"Google News",date=tag(x,"pubDate"),summary=tag(x,"description");return {title,url:link,source,publishedAt:date?new Date(date).toISOString():null,summary:summary.slice(0,360)};}).filter(x=>x.title&&x.url);}
+const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
+function cleanText(value){
+  let text=value.replace(/<!\\[CDATA\\[|\\]\\]>/g,"");
+  for(let i=0;i<2;i++)text=decode(text);
+  return text.replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim();
+}
+function tag(xml,name){
+  const m=xml.match(new RegExp("<"+name+"(?:\\\\s[^>]*)?>([\\\\s\\S]*?)</"+name+">","i"));
+  if(m)return cleanText(m[1]);
+  if(name==="link"){
+    const bare=xml.match(/<link(?:\\s[^>]*)?>([^<]*)/i);
+    if(bare)return bare[1].trim();
+  }
+  return "";
+}
+async function feed(q){const url="https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=en-US&gl=US&ceid=US:en";const r=await fetch(url,{headers:{"user-agent":"Mozilla/5.0 MarketNewsReader/1.0"},signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("News provider HTTP "+r.status);const xml=await r.text();return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m=>{const x=m[1],title=tag(x,"title"),link=tag(x,"link"),source=tag(x,"source")||"Google News",date=tag(x,"pubDate"),summary=tag(x,"description");return {title,url:link,source,publishedAt:date&&!Number.isNaN(Date.parse(date))?new Date(date).toISOString():null,summary:summary.slice(0,360)};}).filter(x=>x.title&&x.url);}
 export default async(req)=>{try{const u=new URL(req.url),topic=u.searchParams.get("topic")||"all";const qs=topic==="nvda"?["NVIDIA NVDA earnings data center AI chips","NVIDIA company news Jensen Huang"]:topic==="market"?["Federal Reserve interest rates inflation jobs US markets","S&P 500 Nasdaq VIX market news"]:["Federal Reserve US markets S&P 500 Nasdaq inflation jobs","NVIDIA NVDA company news AI chips earnings"];const results=await Promise.all(qs.map(feed));const seen=new Set(),items=results.flat().filter(x=>{const k=x.url;if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0)).slice(0,20);const translated=await translateBatch(items);
 return json({ok:true,source:"Google News RSS",topic,items:translated.items,translationConfigured:translated.translationConfigured,fetchedAt:new Date().toISOString(),note:"العناوين والمقتطفات مترجمة آلياً عند تهيئة خدمة الترجمة؛ راجع المصدر الأصلي للتحقق من التفاصيل."});}catch(e){return json({ok:false,error:e.message||"News unavailable"},502);}};
