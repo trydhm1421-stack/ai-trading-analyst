@@ -9,17 +9,17 @@ async function translateBatch(items){
   if(translated.length!==texts.length)throw new Error("Incomplete translation response");
   return {items:items.map((x,i)=>({...x,titleAr:translated[i*2].translatedText,summaryAr:translated[i*2+1].translatedText,translated:true})),translationConfigured:true};
 }
-const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
+const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)));
 function cleanText(value){
-  let text=value.replace(/<!\\[CDATA\\[|\\]\\]>/g,"");
+  let text=value.replace(/<!\[CDATA\[|\]\]>/g,"");
   for(let i=0;i<2;i++)text=decode(text);
-  return text.replace(/<script[\\s\\S]*?<\\/script>/gi," ").replace(/<style[\\s\\S]*?<\\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim();
+  return text.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 }
 function tag(xml,name){
-  const m=xml.match(new RegExp("<"+name+"(?:\\\\s[^>]*)?>([\\\\s\\S]*?)</"+name+">","i"));
+  const m=xml.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+name+">","i"));
   if(m)return cleanText(m[1]);
   if(name==="link"){
-    const bare=xml.match(/<link(?:\\s[^>]*)?>([^<]*)/i);
+    const bare=xml.match(/<link(?:\s[^>]*)?>([^<]*)/i);
     if(bare)return bare[1].trim();
   }
   return "";
