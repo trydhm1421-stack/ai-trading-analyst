@@ -60,12 +60,23 @@ async function runInsights(){
   const q=market.quotes||{},good=k=>q[k]?.ok?q[k].data:null,sp=good("SPX"),nd=good("NDX"),vx=good("VIX"),nv=good("NVDA"),vxn=good("VXN");
   const symbols=["SPX","NDX","NVDA"],pairs=await Promise.all(symbols.map(async k=>{try{const h=await api("/.netlify/functions/market?action=history&symbol="+k+"&range=6mo&interval=1d");return [k,h.data.rows||[]];}catch{return [k,[]];}}));
   const hist=Object.fromEntries(pairs),risks=[],signals=[],tech=[],near=(a,b,p=.005)=>a!=null&&b!=null&&Math.abs(a-b)/b<=p;
-  for(const k of symbols){const rows=hist[k]||[],cl=rows.map(x=>x.c),last=rows.at(-1),prev=rows.at(-2),lv=levels(rows),r=rsi(cl),mac=macdSimple(cl),vols=rows.slice(-21,-1).map(x=>Number(x.v)||0).filter(x=>x>0),avgVol=avg(vols),vol=Number(last?.v)||0;
-   if(last&&near(last.c,lv?.support))signals.push(k+": اقتراب من الدعم المحسوب؛ يلزم تأكيد الإغلاق.");
-   if(last&&near(last.c,lv?.resistance))signals.push(k+": اقتراب من المقاومة المحسوبة؛ الاختراق غير مؤكد.");
-   if(last&&prev&&lv?.resistance&&prev.c<=lv.resistance&&last.c>lv.resistance&&avgVol&&vol>avgVol*1.5)signals.push(k+": تجاوز مقاومة مع حجم أعلى من متوسط 20 جلسة؛ يحتاج تأكيداً.");
-   if(last&&prev&&lv?.support&&prev.c>=lv.support&&last.c<lv.support&&avgVol&&vol>avgVol*1.5)signals.push(k+": كسر دعم مع حجم أعلى من متوسط 20 جلسة؛ يحتاج تأكيداً.");
-   const supportDistance=last&&lv?.support?((last.c-lv.support)/last.c*100):null,resistanceDistance=last&&lv?.resistance?((lv.resistance-last.c)/last.c*100):null;tech.push({k,rows,last,lv,r,mac,vol,supportDistance,resistanceDistance});
+  for(const k of symbols){
+   const rows=hist[k]||[],cl=rows.map(x=>x.c),last=rows.at(-1),prev=rows.at(-2),before=rows.slice(0,-1),before2=rows.slice(0,-2);
+   const lv=levels(rows),priorLv=levels(before),preBreakLv=levels(before2),r=rsi(cl),mac=macdSimple(cl);
+   const vols=rows.slice(-21,-1).map(x=>Number(x.v)).filter(x=>Number.isFinite(x)&&x>0),avgVol=avg(vols),vol=Number(last?.v)||0,volumeConfirmed=avgVol!==null&&vol>=avgVol*1.5;
+   const support=priorLv?.support??lv?.support,resistance=priorLv?.resistance??lv?.resistance;
+   const supportDistance=last&&support?((last.c-support)/last.c*100):null,resistanceDistance=last&&resistance?((resistance-last.c)/last.c*100):null;
+   if(last&&resistance&&resistanceDistance>=0&&resistanceDistance<=.5)signals.push(k+": اقتراب من المقاومة ("+fmt(resistanceDistance,2)+"% تقريباً)؛ انتظر إغلاقاً مؤكداً.");
+   if(last&&support&&supportDistance>=0&&supportDistance<=.5)signals.push(k+": اقتراب من الدعم ("+fmt(supportDistance,2)+"% تقريباً)؛ راقب الارتداد أو الكسر.");
+   if(last&&prev&&priorLv?.resistance&&prev.c<=priorLv.resistance&&last.c>priorLv.resistance){
+    signals.push(k+(volumeConfirmed?": اختراق مقاومة بإغلاق أعلى وحجم تداول داعم؛ احتمال استمرار الصعود يحتاج ثباتاً/إعادة اختبار.":": تجاوز المقاومة بإغلاق لكن الحجم لا يؤكد الاختراق؛ احتمال الاختراق الكاذب قائم."));
+   }
+   if(last&&prev&&priorLv?.support&&prev.c>=priorLv.support&&last.c<priorLv.support){
+    signals.push(k+(volumeConfirmed?": كسر دعم بإغلاق أدنى وحجم داعم؛ احتمال استمرار الضغط يحتاج تأكيداً.":": كسر الدعم دون تأكيد حجم؛ احتمال العودة فوق المستوى قائم."));
+   }
+   if(last&&prev&&preBreakLv?.resistance&&prev.c>preBreakLv.resistance&&last.c<=preBreakLv.resistance)signals.push(k+": احتمال اختراق كاذب؛ السعر عاد وأغلق عند/أسفل المقاومة السابقة.");
+   if(last&&prev&&preBreakLv?.support&&prev.c<preBreakLv.support&&last.c>=preBreakLv.support)signals.push(k+": احتمال كسر كاذب؛ السعر عاد وأغلق عند/فوق الدعم السابق.");
+   tech.push({k,rows,last,lv:{...lv,support,resistance},r,mac,vol,supportDistance,resistanceDistance,avgVol,volumeConfirmed});
   }
   const items=news.items||[],pos=/beat|surge|growth|upgrade|record|profit|approval|bullish|ارتفاع|نمو|أرباح|موافقة|توسع|قوي/i,neg=/miss|decline|drop|fall|lawsuit|probe|downgrade|loss|risk|bearish|هبوط|انخفاض|خسائر|تحقيق|دعوى|مخاطر/i;
   let nscore=0,ncount=0;for(const x of items.slice(0,12)){const t=(x.titleAr||"")+" "+(x.title||""),p=pos.test(t),m=neg.test(t);if(p||m){nscore+=p&&!m?1:m&&!p?-1:0;ncount++;}}
@@ -89,7 +100,7 @@ async function runInsights(){
   const optionReasons=!enoughData?"لم تكتمل ثلاثة مجالات مستقلة على الأقل من البيانات؛ لن نرجح اتجاهًا.":score>.22?"المحصلة تميل للإيجابية وفق المؤشرات المتاحة؛ يلزم تأكيد الاتجاه وعدم فشل المقاومة.":score<-.22?"المحصلة تميل للسلبية وفق المؤشرات المتاحة؛ يلزم تأكيد كسر الدعم واستمرار الضغط.":"الإشارات مختلطة أو ضعيفة؛ لا يمكن ترجيح سيناريو صعودي أو هبوطي.";
   const coverage=Math.round(([sp,nd,vx,nv].filter(Boolean).length/4*.4+tech.filter(x=>x.rows.length>=30).length/3*.3+(optionOK?.15:0)+(items.length?.15:0))*100);
   if(!signals.length)signals.push("لا توجد تنبيهات مركبة حالياً وفق الشروط؛ وقد يكون السوق مغلقاً أو البيانات غير كافية.");
-  alerts.innerHTML="<b>مركز التنبيهات</b><ul>"+signals.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul><p class='small'>تظهر التنبيهات عند تشغيل الفحص فقط؛ لا توجد مراقبة خلفية أو إشعارات دفع مستمرة بعد.</p>";
+  alerts.innerHTML="<b>مركز التنبيهات</b><ul>"+signals.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul><p class='small'>هذه تنبيهات مبنية على آخر شمعة تاريخية متاحة وليست لحظية. يلزم تشغيل الفحص مجدداً؛ لا توجد مراقبة خلفية أو إشعارات دفع مستمرة.</p>";
   const prices=[["S&P 500",sp],["Nasdaq 100",nd],["VIX",vx],["VXN",vxn],["NVDA",nv]].filter(x=>x[1]).map(x=>"<li>"+x[0]+": "+fmt(x[1].price)+" ("+fmt(x[1].changePct)+"%)</li>").join("");
   const techHtml=tech.map(x=>"<li><b>"+x.k+"</b>: إغلاق "+fmt(x.last?.c)+"، RSI14 "+fmt(x.r)+"، MACD "+fmt(x.mac,4)+"، الدعم "+fmt(x.lv?.support)+" (يبعد "+fmt(x.supportDistance,2)+"%)، المقاومة "+fmt(x.lv?.resistance)+" (تبعد "+fmt(x.resistanceDistance,2)+"%)، حجم "+fmt(x.vol,0)+"</li>").join("");
   const headlines=items.slice(0,8).map(x=>"<li><a href='"+esc(x.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(x.titleAr||x.title)+"</a><div class='small'>العنوان الأصلي: "+esc(x.title)+" · "+esc(x.source)+"</div></li>").join("");
