@@ -11,7 +11,7 @@
 <body><main>
 <header class="top"><div class="brandlock"><img class="brandmark" src="/brand-logo.webp" alt="شعار الحارثي" width="64" height="64"><div><div class="brand">الحارثي</div><div class="sub">محلل السوق الذكي</div><div class="sub">مراقبة وتحليل تعليمي للأسواق الأمريكية</div><div class="sub" style="margin-top:7px;font-weight:700;color:#c5dcfa">تطوير وإعداد: عبدالرحمن سعيد الحارثي</div></div></div><span class="pill" aria-label="شعار الحارثي" style="font-weight:850;color:#e8c56b;border-color:#9b7934">الحارثي</span></header>
 <div class="notice"><b>تنبيه:</b> منصة تعليمية وتحليلية فقط؛ لا تنفذ صفقات ولا تقدم توصيات مالية شخصية. قد تكون البيانات متأخرة أو غير متاحة. تحقق من المصدر ووقت التحديث.</div>
-<nav class="nav" id="nav"><button data-tab="news">الأخبار</button><button data-tab="nvidia">إنفيديا</button><button class="active" data-tab="dashboard">السوق</button><button data-tab="analysis">التحليل</button><button data-tab="insights">التحليل الذكي</button><button data-tab="vol">التقلبات وVIX</button><button data-tab="options">الخيارات</button><button data-tab="history">التاريخ</button><button data-tab="learn">التعلم والمحاكاة</button><button data-tab="sources">المصادر</button></nav>
+<nav class="nav" id="nav"><button data-tab="news">الأخبار</button><button data-tab="nvidia">إنفيديا</button><button class="active" data-tab="dashboard">السوق</button><button data-tab="analysis">التحليل</button><button data-tab="insights">التحليل الذكي</button><button data-tab="vol">التقلبات وVIX</button><button data-tab="options">الخيارات</button><button data-tab="history">التاريخ</button><button data-tab="learn">التعلم والمحاكاة</button><button data-tab="assistant">المساعد الآلي</button><button data-tab="sources">المصادر</button></nav>
 <section id="nvidia" class="tab hidden"><div class="section"><h2>متابعة NVIDIA — NVDA</h2><button id="loadNvda">تحديث بيانات إنفيديا</button><div id="nvdaQuote" class="result">لم يتم تحميل بيانات إنفيديا بعد.</div><h3>التحليل التاريخي</h3><div id="nvdaAnalysis" class="result">—</div><h3>آخر الأخبار</h3><div id="nvdaNews" class="result">—</div></div></section>
 <section id="news" class="tab hidden"><div class="section"><h2>الأخبار المرتبطة بالسوق وإنفيديا</h2><div class="field"><label>التغطية</label><select id="newsTopic"><option value="all">السوق وإنفيديا</option><option value="market">السوق والاقتصاد</option><option value="nvda">إنفيديا NVDA</option></select></div><button id="loadNews">تحميل الأخبار</button><div id="newsOutput" class="result">جارٍ تجهيز الأخبار…</div></div></section>
 <section id="dashboard" class="tab"><div class="actions"><button id="refresh">تحديث البيانات</button><button class="secondary" id="auto">التحديث الدوري: متوقف</button></div><div id="globalStatus" class="status">جارٍ تجهيز لوحة السوق…</div><div class="grid" id="quoteGrid"></div><div class="section"><h2>نظرة عامة</h2><div id="marketSummary" class="result">—</div><div id="lastUpdated" class="small"></div></div></section>
@@ -21,6 +21,46 @@
 <section id="options" class="tab hidden"><div class="section"><h2>سلسلة الخيارات التعليمية</h2><p class="small">يحاول المصدر المجاني أولاً عند توفره؛ وقد لا يوفر Greeks. يمكن استخدام Tradier اختيارياً من إعدادات الخادم. لا تضع المفاتيح في المتصفح.</p><div class="fields"><div class="field"><label>الأصل</label><select id="optionSymbol"><option>SPY</option><option>QQQ</option><option>NVDA</option></select></div><div class="field"><label>تاريخ الانتهاء (اختياري)</label><input id="optionExpiry" type="date"></div></div><button id="loadOptions">تحميل سلسلة الخيارات</button><div id="optionsOutput" class="result">لم يتم تحميل السلسلة.</div></div></section>
 <section id="history" class="tab hidden"><div class="section"><h2>البيانات التاريخية</h2><div class="fields"><div class="field"><label>المؤشر</label><select id="histSymbol"><option>SPX</option><option>NDX</option><option>VIX</option><option>SPY</option><option>QQQ</option><option>NVDA</option></select></div><div class="field"><label>الفترة</label><select id="histRange"><option>1d</option><option>5d</option><option>1mo</option><option>3mo</option><option selected>1y</option><option>5y</option></select></div><div class="field"><label>الفاصل</label><select id="histInterval"><option>5m</option><option>15m</option><option>1h</option><option selected>1d</option><option>1wk</option></select></div></div><button id="loadHistory">تحميل التاريخ</button><div id="historyOutput" class="result">—</div></div></section>
 <section id="learn" class="tab hidden"><div class="section"><h2>مركز التعلم</h2><div class="row"><span>VIX</span><span class="tag">تقلب متوقع للسوق</span></div><div class="row"><span>VVIX</span><span class="tag">تقلب مؤشر VIX نفسه</span></div><div class="row"><span>RSI</span><span class="tag">مقياس زخم من 0 إلى 100</span></div><div class="row"><span>MACD</span><span class="tag">مقارنة متوسطات متحركة</span></div><div class="row"><span>IV</span><span class="tag">التقلب الضمني في سعر الخيار</span></div><div class="row"><span>Delta / Gamma / Theta / Vega</span><span class="tag">حساسيات سعر الخيار</span></div><p class="small">ارتفاع VIX لا يعني حتماً هبوط السوق، وانخفاضه لا يضمن الصعود.</p></div><div class="section"><h2>محاكاة افتراضية مبسطة</h2><div class="fields"><div class="field"><label>سعر الأصل الافتراضي</label><input id="simBase" type="number" value="100" min="0.01" step="0.01"></div><div class="field"><label>تغير الأصل %</label><input id="simMove" type="number" value="1" step=".5"></div><div class="field"><label>Delta</label><input id="simDelta" type="number" value=".5" step=".05"></div><div class="field"><label>Gamma</label><input id="simGamma" type="number" value=".02" step=".01"></div></div><button id="simulate">احسب التغير النظري</button><div id="simOutput" class="result">—</div></div></section>
+<section id="assistant" class="tab hidden">
+<div class="section">
+<h2>المساعد الآلي — إدارة الصفقات</h2>
+<p class="small">نظام مساعد: يعطيك إشارات كسر المقاومة، وأنت تنفذ الصفقة بنفسك. بعد الدخول يتابع معك الوقف المتحرك وينبهك عند شروط الإغلاق. لا ينفذ أوامر حقيقية.</p>
+<div class="actions">
+<button id="asstScan">فحص الإشارات الآن</button>
+<button class="secondary" id="asstRefreshTrades">تحديث الصفقات المفتوحة</button>
+</div>
+</div>
+
+<div class="section">
+<h2>الإشارات الحالية</h2>
+<div id="asstSignals" class="result">اضغط «فحص الإشارات» للبحث عن كسر مقاومة.</div>
+</div>
+
+<div class="section">
+<h2>دخول يدوي سريع</h2>
+<p class="small">إذا دخلت صفقة بدون إشارة من النظام، سجّلها هنا ليبدأ المتابعة.</p>
+<div class="fields">
+<div class="field"><label>الرمز</label><select id="asstManualSymbol"><option>SPY</option><option>QQQ</option><option>NVDA</option><option>SPX</option><option>NDX</option></select></div>
+<div class="field"><label>سعر الدخول الفعلي</label><input id="asstManualEntry" type="number" step="0.01" placeholder="مثلاً 580.25"></div>
+</div>
+<button id="asstManualOpen">تسجيل الصفقة وبدء المتابعة</button>
+</div>
+
+<div class="section">
+<h2>الصفقات المفتوحة (يتابعها النظام)</h2>
+<div id="asstOpenTrades" class="result">لا توجد صفقات مفتوحة.</div>
+</div>
+
+<div class="section">
+<h2>إعدادات النظام الحالية</h2>
+<div id="asstSettings" class="result"></div>
+</div>
+
+<div class="section">
+<h2>آخر الصفقات المغلقة</h2>
+<div id="asstClosedTrades" class="result">لا توجد صفقات مغلقة بعد.</div>
+</div>
+</section>
 <section id="sources" class="tab hidden"><div class="section"><h2>حالة المصادر</h2><button id="loadStatus" class="secondary">فحص المصادر</button><div id="sourceOutput" class="result">—</div></div></section>
 <footer class="footer">محلل السوق الذكي — تطوير وإعداد عبدالرحمن سعيد الحارثي — أداة تعليمية لا تنفذ تداولاً.</footer></main>
 <script>
@@ -110,4 +150,4 @@ async function runInsights(){
 }
 $("runInsights").onclick=runInsights;
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));refresh();loadNews();loadNvda();
-</script><script src="/paper-desk.js" defer></script></body></html>
+</script><script src="/assistant.js" defer></script><script src="/paper-desk.js" defer></script></body></html>
