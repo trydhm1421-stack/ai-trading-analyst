@@ -32,6 +32,7 @@ export default async (req)=>{
     const ch=await fetch(`${base}/markets/options/chains?symbol=${symbol}&expiration=${expiration}&greeks=true`,{headers,signal:AbortSignal.timeout(10000)});
     if(!ch.ok)throw new Error(`Tradier chain HTTP ${ch.status}`);
     const list=[].concat((await ch.json())?.options?.option??[]);
+    if(!list.length)throw new Error("Tradier لم يرجع عقوداً متاحة لهذا الرمز وتاريخ الانتهاء.");
     const map=c=>({contract:c.symbol,type:c.option_type,strike:c.strike,bid:c.bid??null,ask:c.ask??null,last:c.last??null,volume:c.volume??0,openInterest:c.open_interest??0,iv:c.greeks?.mid_iv??null,greeks:c.greeks?{delta:c.greeks.delta,gamma:c.greeks.gamma,theta:c.greeks.theta,vega:c.greeks.vega}:null});
     return json({ok:true,configured:true,source:"Tradier",expiration,expirations:dates,calls:list.filter(x=>x.option_type==="call").map(map),puts:list.filter(x=>x.option_type==="put").map(map),fetchedAt:new Date().toISOString()});
   }catch(e){return json({ok:false,error:e.message},502);}
