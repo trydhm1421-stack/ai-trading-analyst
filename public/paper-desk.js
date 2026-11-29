@@ -53,7 +53,7 @@ if(rows.length<260)throw Error("Insufficient daily candles");
 if(vixMap)rows.forEach(x=>x.vix=vixMap.get(new Date(x.t).toISOString().slice(0,10))??null);
 let split=Math.max(51,rows.findIndex(x=>x.t>=Date.now()-365*86400000));
 let all=test(rows,c.strategy,sym,c.fees,c.slippage,51),oos=test(rows,c.strategy,sym,c.fees,c.slippage,split),cost=test(rows,c.strategy,sym,c.fees*2,c.slippage*2,split),mc=[];
-for(let z=0;z<500;z++){let ar=[...all.returns];for(let i=ar.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ar[i],ar[j]]=[ar[j],ar[i]];}mc.push(sd(ar)?avg(ar)/sd(ar)*Math.sqrt(ar.length):0);}
+for(let z=0;z<500;z++){let ar=Array.from({length:all.returns.length},()=>all.returns[Math.floor(Math.random()*all.returns.length)]);mc.push(sd(ar)?avg(ar)/sd(ar)*Math.sqrt(ar.length):0);}
 let base=rows.at(-1).c/rows[split].c-1,windows=[];
 for(let k=0;k<3;k++){let st=Math.floor(split+(rows.length-split)*k/3),en=Math.floor(split+(rows.length-split)*(k+1)/3);if(en-st>30)windows.push(test(rows.slice(0,en),c.strategy,sym,c.fees,c.slippage,st).ret);}
 let gates=[true,cost.ret>0,windows.length===3&&windows.every(x=>x>0),all.count>0&&all.avgR>0,qtile(mc,.05)>0,oos.ret>base,all.count>=100],score=gates.filter(Boolean).length*10/7,pass=gates.every(Boolean)&&all.avgR!==null&&all.avgR>=.15&&score>=8;
