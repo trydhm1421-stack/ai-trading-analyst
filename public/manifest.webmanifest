@@ -10,13 +10,13 @@
   "description": "منصة عربية تعليمية لمراقبة وتحليل الأسواق الأمريكية",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/brand-logo.webp",
+      "sizes": "192x192",
+      "type": "image/webp",
       "purpose": "any"
     },
     {
-      "src": "/apple-touch-icon-v4.png",
+      "src": "/brand-logo.webp",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
