@@ -9,7 +9,8 @@ export const SYMBOLS = {
   VIX6M:{symbol:"^VIX6M",name:"VIX 6-Month",ar:"تقلب 6 أشهر"},
   VVIX:{symbol:"^VVIX",name:"VVIX",ar:"تقلب مؤشر VIX"},
   SPY:{symbol:"SPY",name:"SPY ETF",ar:"صندوق SPY"},
-  QQQ:{symbol:"QQQ",name:"QQQ ETF",ar:"صندوق QQQ"}
+  QQQ:{symbol:"QQQ",name:"QQQ ETF",ar:"صندوق QQQ"},
+  NVDA:{symbol:"NVDA",name:"NVIDIA",ar:"إنفيديا"}
 };
 const cache = new Map();
 async function cached(key, ttl, fn) { const hit=cache.get(key); if(hit && Date.now()-hit.at<ttl)return hit.value; const value=await fn(); cache.set(key,{at:Date.now(),value}); return value; }
