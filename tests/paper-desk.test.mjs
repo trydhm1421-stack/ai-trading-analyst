@@ -41,3 +41,12 @@ test("paper desk requires a written hypothesis and failure case",()=>{
   assert.match(source,/pdWhoLoses/);
   assert.match(source,/config\.hypothesis\.length>=20&&config\.whoLoses\.length>=8/);
 });
+
+test("paper desk applies quarter-Kelly sizing capped by risk and leverage",()=>{
+  assert.match(source,/kellyFraction=Math\.max\(0,Math\.min\(\.25,rawKelly\*\.25\)\)/);
+  assert.match(source,/Math\.min\(riskSize,leverageSize,kellySize\)/);
+});
+test("paper desk records OOS win probability for calibration",()=>{
+  assert.match(source,/predictedWin:probability/);
+  assert.match(source,/Prediction calibration buckets/);
+});
