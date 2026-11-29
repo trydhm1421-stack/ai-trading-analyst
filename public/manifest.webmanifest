@@ -1,11 +1,19 @@
 {
-  "name": "محلل السوق الذكي",
-  "short_name": "محلل السوق",
+  "name": "الحارثي — محلل السوق الذكي",
+  "short_name": "الحارثي",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#08111f",
-  "theme_color": "#0b1220",
-  "description": "لوحة تعليمية لمراقبة وتحليل الأسواق الأمريكية"
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "description": "منصة عربية تعليمية لمراقبة وتحليل الأسواق الأمريكية",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

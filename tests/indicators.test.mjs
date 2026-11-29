@@ -10,3 +10,7 @@ test("ATR calculates after warmup",()=>{const h=[11,12,13,14],l=[9,10,11,12],c=[
 test("realized volatility is null with insufficient observations",()=>{assert.equal(realizedVol([1,2,3],20),null);});
 test("correlation identifies identical series",()=>{assert.equal(correlation([1,2,3,4,5],[2,4,6,8,10]),1);});
 test("support resistance handles insufficient history",()=>{assert.equal(supportResistance([1],[0],[.5]),null);});
+
+test("RSI returns 50 for a completely flat series",()=>{assert.equal(rsi(Array(20).fill(100),14).at(-1),50);});
+test("RSI returns 100 for monotonic gains",()=>{assert.equal(rsi(Array.from({length:20},(_,i)=>100+i),14).at(-1),100);});
+test("support resistance does not throw on short history",()=>{assert.equal(supportResistance([1,2],[0,1],[.5,1.5]),null);});

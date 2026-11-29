@@ -41,7 +41,7 @@ export async function history(key,range="1y",interval="1d") {
 export async function vixFutures() {
   return cached("vxf",300000,async()=>{
     const j=await getJson("https://www.cboe.com/us/futures/api/get_quotes_combined/?symbol=VX&rootsymbol=null");
-    const rows=(j.data||[]).map(x=>({symbol:x.symbol,expiration:x.expiration??null,last:Number(x.last_price)>0?Number(x.last_price):null,settlement:Number(x.settlement)>0?Number(x.settlement):null,change:x.change??null,volume:x.volume??0,openInterest:x.current_open_int??0})).filter(x=>x.last!==null||x.settlement!==null);
+    const rows=(j.data||[]).map(x=>({symbol:x.symbol,expiration:x.expiration??null,last:Number(x.last_price)>0?Number(x.last_price):null,settlement:Number(x.settlement)>0?Number(x.settlement):null,change:x.change??null,volume:x.volume??null,openInterest:x.current_open_int??null})).filter(x=>x.last!==null||x.settlement!==null);
     return {source:"Cboe Futures Exchange",asOf:j.lastUpdate??null,feed:"delayed",rows,fetchedAt:new Date().toISOString()};
   });
 }
