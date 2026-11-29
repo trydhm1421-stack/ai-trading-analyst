@@ -150,14 +150,14 @@ async function scan(){
     const full=backtest(rows,config.strategy,symbol,config.fees,config.slippage,51);
     const oos=backtest(rows,config.strategy,symbol,config.fees,config.slippage,split);
     const doubleCosts=backtest(rows,config.strategy,symbol,config.fees*2,config.slippage*2,split);
-    const monteCarlo=bootstrapSharpe(full.returns);
+    const monteCarlo=bootstrapSharpe(oos.returns);
     const baseline=rows.at(-1).c/rows[split].c-1;
     const windows=[];
     for(let k=0;k<3;k++){
      const start=Math.floor(split+(rows.length-split)*k/3),end=Math.floor(split+(rows.length-split)*(k+1)/3);
      if(end-start>30)windows.push(backtest(rows.slice(0,end),config.strategy,symbol,config.fees,config.slippage,start).totalReturn);
     }
-    const gates=[true,doubleCosts.totalReturn>0,windows.length===3&&windows.every(x=>x>0),full.count>0&&full.avgR>0,quantile(monteCarlo,.05)>0,oos.totalReturn>baseline,full.count>=100];
+    const gates=[true,doubleCosts.totalReturn>0,windows.length===3&&windows.every(x=>x>0),full.count>0&&full.avgR>0,quantile(monteCarlo,.05)>0,oos.totalReturn>baseline,oos.count>=100];
     const score=gates.filter(Boolean).length*10/7,ev=full.avgR;
     const pass=gates.every(Boolean)&&ev!==null&&ev>=.15&&score>=8;
     results.push({symbol,source:history.source||"unknown",feed:history.feed||"delayed_or_unknown",count:full.count,winRate:full.winRate,ev,full,oos,doubleCosts,baseline,mc05:quantile(monteCarlo,.05),gates,score,pass});
@@ -174,7 +174,7 @@ async function scan(){
 }
 function ticket(){
  if(!(Number(state.config.bankroll)>0)){$("pdTicketMsg").textContent="Save a paper bankroll first. No paper account is configured.";return;}
- const last=state.runs.find(run=>run.pass),entry=Number($("pdEntry").value),stop=Number($("pdStop").value),target=Number($("pdTarget").value);
+ const latestRunAt=state.runs[0]?.at,last=state.runs.find(run=>run.at===latestRunAt&&run.pass),entry=Number($("pdEntry").value),stop=Number($("pdStop").value),target=Number($("pdTarget").value);
  if(state.halted||!last){$("pdTicketMsg").textContent="No eligible research run or kill switch active. No ticket created.";return;}
  if(!(entry>0&&stop>0&&stop<entry)){$("pdTicketMsg").textContent="Entry and mandatory stop below entry are required.";return;}
  if(target>0&&target<=entry){$("pdTicketMsg").textContent="For a long paper ticket, target must be above entry.";return;}
