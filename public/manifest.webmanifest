@@ -11,13 +11,13 @@
   "icons": [
     {
       "src": "/apple-touch-icon-v5.png",
-      "sizes": "192x192",
+      "sizes": "128x128",
       "type": "image/png",
       "purpose": "any"
     },
     {
       "src": "/apple-touch-icon-v5.png",
-      "sizes": "180x180",
+      "sizes": "128x128",
       "type": "image/png",
       "purpose": "any"
     }
