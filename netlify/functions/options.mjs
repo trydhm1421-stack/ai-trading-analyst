@@ -1,7 +1,7 @@
 const json=(data,code=200)=>new Response(JSON.stringify(data),{status:code,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 export default async (req)=>{
   const u=new URL(req.url),symbol=(u.searchParams.get("symbol")||"SPY").toUpperCase();
-  if(!["SPY","QQQ","NVDA"].includes(symbol))return json({ok:false,error:"Options endpoint currently supports SPY and QQQ only."},400);
+  if(!["SPY","QQQ","NVDA"].includes(symbol))return json({ok:false,error:"الرمز غير مدعوم حالياً. الرموز المتاحة: SPY وQQQ وNVDA."},400);
   const token=process.env.TRADIER_TOKEN;
   if(!token)return json({ok:false,configured:false,error:"سلسلة الخيارات تحتاج إعداد TRADIER_TOKEN على الخادم ومزوداً يسمح باستخدام البيانات."},200);
   try{
