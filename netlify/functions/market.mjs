@@ -14,7 +14,7 @@ export default async (req)=>{
     }
     if(action==="futures")return json({ok:true,data:await vixFutures()});
     if(action==="overview"){
-      const keys=["SPX","NDX","VIX","VXN","VIX9D","VIX3M","VIX6M","VVIX"];
+      const keys=["SPX","NDX","VIX","VXN","VIX9D","VIX3M","VIX6M","VVIX","NVDA"];
       const settled=await Promise.all(keys.map(async key=>{try{return [key,{ok:true,data:await quote(key)}]}catch(e){return [key,{ok:false,error:e.message}]} }));
       return json({ok:true,quotes:Object.fromEntries(settled),providers:status(),fetchedAt:new Date().toISOString()});
     }
