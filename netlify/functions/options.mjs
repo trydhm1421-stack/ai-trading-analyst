@@ -35,6 +35,14 @@ function isFuture(exp) {
   return n >= today;
 }
 
+function getNum(obj, ...keys) {
+  for (const k of keys) {
+    const v = obj?.[k];
+    if (v != null && Number.isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+
 async function getThetaOptions(symbol, expiration) {
   const client = await getThetaClient();
   if (!client) return null;
@@ -48,9 +56,10 @@ async function getThetaOptions(symbol, expiration) {
       if (!exp) { lastThetaError = "No future expirations found"; return null; }
     }
 
-    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
+    // Prefer Greeks endpoint
+    let chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
     if (!Array.isArray(chain) || !chain.length) {
-      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
+      chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
     }
     if (!Array.isArray(chain) || !chain.length) {
       lastThetaError = "No chain data for " + exp;
@@ -60,18 +69,18 @@ async function getThetaOptions(symbol, expiration) {
     const map = (c) => ({
       contract: c.contract || c.symbol || `${symbol}${exp}${c.right||""}${c.strike||""}`,
       type: String(c.right || "").toLowerCase().startsWith("c") ? "call" : "put",
-      strike: Number(c.strike) || null,
-      bid: c.bid ?? null,
-      ask: c.ask ?? null,
-      last: c.last ?? null,
-      volume: c.volume ?? null,
-      openInterest: c.openInterest ?? null,
-      iv: c.impliedVolatility ?? c.iv ?? null,
+      strike: getNum(c, "strike"),
+      bid: getNum(c, "bid"),
+      ask: getNum(c, "ask"),
+      last: getNum(c, "last", "price"),
+      volume: getNum(c, "volume"),
+      openInterest: getNum(c, "openInterest", "open_interest"),
+      iv: getNum(c, "impliedVolatility", "iv", "implied_vol", "impliedVol"),
       greeks: {
-        delta: c.delta ?? null,
-        gamma: c.gamma ?? null,
-        theta: c.theta ?? null,
-        vega: c.vega ?? null
+        delta: getNum(c, "delta"),
+        gamma: getNum(c, "gamma"),
+        theta: getNum(c, "theta"),
+        vega: getNum(c, "vega")
       }
     });
 
