@@ -35,11 +35,6 @@ function isFuture(exp) {
   return n >= today;
 }
 
-function pick(obj, keys) {
-  for (const k of keys) if (obj[k] != null) return obj[k];
-  return null;
-}
-
 async function getThetaOptions(symbol, expiration) {
   const client = await getThetaClient();
   if (!client) return null;
@@ -72,14 +67,13 @@ async function getThetaOptions(symbol, expiration) {
       last: c.last ?? null,
       volume: c.volume ?? null,
       openInterest: c.openInterest ?? null,
-      iv: pick(c, ["impliedVolatility","iv","implied_volatility","impliedVol"]),
+      iv: c.impliedVolatility ?? c.iv ?? c.implied_volatility ?? null,
       greeks: {
-        delta: pick(c, ["delta","Delta"]),
-        gamma: pick(c, ["gamma","Gamma"]),
-        theta: pick(c, ["theta","Theta"]),
-        vega: pick(c, ["vega","Vega"])
-      },
-      rawKeys: Object.keys(c).slice(0, 15)
+        delta: c.delta ?? null,
+        gamma: c.gamma ?? null,
+        theta: c.theta ?? null,
+        vega: c.vega ?? null
+      }
     });
 
     return {
@@ -87,8 +81,9 @@ async function getThetaOptions(symbol, expiration) {
       expiration: exp,
       expirations: [exp],
       sampleKeys: Object.keys(sample),
-      calls: chain.filter(x => String(x.right||"").toUpperCase().startsWith("C")).map(map),
-      puts: chain.filter(x => String(x.right||"").toUpperCase().startsWith("P")).map(map),
+      sampleRaw: sample,
+      calls: chain.filter(x => String(x.right||"").toUpperCase().startsWith("C")).map(map).slice(0,5),
+      puts: chain.filter(x => String(x.right||"").toUpperCase().startsWith("P")).map(map).slice(0,5),
       greeksAvailable: true
     };
   } catch (e) {
@@ -105,7 +100,7 @@ export default async (req) => {
   const requestedExp = u.searchParams.get("expiration");
   const theta = await getThetaOptions(symbol, requestedExp);
   if (theta && (theta.calls?.length || theta.puts?.length)) {
-    return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, sampleKeys: theta.sampleKeys, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData" });
+    return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, sampleKeys: theta.sampleKeys, sampleRaw: theta.sampleRaw, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData (\u0639\u064a\u0646\u0629)" });
   }
 
   return json({
