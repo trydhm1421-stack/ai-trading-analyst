@@ -48,9 +48,10 @@ async function getThetaOptions(symbol, expiration) {
       if (!exp) { lastThetaError = "No future expirations found"; return null; }
     }
 
-    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(e => { lastThetaError = e.message; return null; });
+    // Prefer Greeks snapshot for IV/Greeks
+    let chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
     if (!Array.isArray(chain) || !chain.length) {
-      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(e => { lastThetaError = e.message; return null; });
+      chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
     }
     if (!Array.isArray(chain) || !chain.length) {
       lastThetaError = "No chain data for " + exp;
@@ -66,8 +67,13 @@ async function getThetaOptions(symbol, expiration) {
       last: c.last ?? null,
       volume: c.volume ?? null,
       openInterest: c.openInterest ?? null,
-      iv: c.impliedVolatility ?? c.iv ?? null,
-      greeks: c.greeks || (c.delta != null ? { delta: c.delta, gamma: c.gamma, theta: c.theta, vega: c.vega } : null)
+      iv: c.impliedVolatility ?? c.iv ?? c.implied_volatility ?? null,
+      greeks: {
+        delta: c.delta ?? c.greeks?.delta ?? null,
+        gamma: c.gamma ?? c.greeks?.gamma ?? null,
+        theta: c.theta ?? c.greeks?.theta ?? null,
+        vega: c.vega ?? c.greeks?.vega ?? null
+      }
     });
 
     return {
