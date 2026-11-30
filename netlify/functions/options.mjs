@@ -8,7 +8,12 @@ async function getThetaClient() {
   const key = process.env.THETADATA_API_KEY;
   if (!key) { lastThetaError = "No THETADATA_API_KEY"; return null; }
   try {
-    const { Client } = await import("thetadatadx-ts");
+    const mod = await import("thetadatadx-ts");
+    const Client = mod.Client || mod.default?.Client || mod.default;
+    if (!Client || typeof Client.connectWith !== "function") {
+      lastThetaError = "Client not found. Keys: " + Object.keys(mod).join(", ");
+      return null;
+    }
     thetaClient = await Client.connectWith({ apiKey: key });
     return thetaClient;
   } catch (e) {
@@ -70,13 +75,12 @@ export default async (req) => {
     return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData" });
   }
 
-  // Always return the ThetaData error so we can see it
   return json({
     ok: false,
     configured: !!process.env.THETADATA_API_KEY,
     source: "ThetaData",
-    error: lastThetaError || "ThetaData failed with no error message",
-    notice: "ThetaData \u0644\u0645 \u064a\u0631\u062c\u0639 \u0628\u064a\u0627\u0646\u0627\u062a. \u0627\u0644\u062e\u0637\u0623: " + (lastThetaError || "unknown"),
+    error: lastThetaError || "ThetaData failed",
+    notice: "ThetaData: " + (lastThetaError || "unknown error"),
     fetchedAt: new Date().toISOString()
   }, 200);
 };
