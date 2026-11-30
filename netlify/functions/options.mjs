@@ -70,32 +70,13 @@ export default async (req) => {
     return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData" });
   }
 
-  // Fallback Yahoo (with error note)
-  try {
-    const root = "https://query1.finance.yahoo.com/v7/finance/options/" + encodeURIComponent(symbol);
-    const first = await fetch(root, { headers:{"user-agent":"Mozilla/5.0","accept":"application/json"}, signal:AbortSignal.timeout(10000) });
-    if (!first.ok) throw new Error("Yahoo HTTP " + first.status);
-    const initial = await first.json();
-    const result = initial?.optionChain?.result?.[0];
-    if (!result) throw new Error("No option chain");
-    const dates = result.expirationDates || [];
-    const selected = dates[0];
-    if (!selected) throw new Error("No dates");
-    const chain = result.options?.[0];
-    if (!chain) throw new Error("No chain data");
-    const map = (c,type) => ({ contract:c.contractSymbol, type, strike:c.strike, bid:c.bid??null, ask:c.ask??null, last:c.lastPrice??null, volume:c.volume??null, openInterest:c.openInterest??null, iv:c.impliedVolatility??null, greeks:null });
-    return json({
-      ok:true, configured:true,
-      source:"Yahoo Finance (fallback)",
-      greeksAvailable:false,
-      notice: "ThetaData \u0641\u0634\u0644: " + (lastThetaError || "unknown") + " | \u0627\u0633\u062a\u062e\u062f\u0645 \u0627\u0644\u0645\u0635\u062f\u0631 \u0627\u0644\u0645\u062c\u0627\u0646\u064a",
-      expiration: new Date(selected*1000).toISOString().slice(0,10),
-      expirations: dates.map(x=>new Date(x*1000).toISOString().slice(0,10)),
-      calls: (chain.calls||[]).map(c=>map(c,"call")),
-      puts: (chain.puts||[]).map(c=>map(c,"put")),
-      fetchedAt: new Date().toISOString()
-    });
-  } catch (e) {
-    return json({ ok:false, error: e.message, thetaError: lastThetaError, notice:"\u0641\u0634\u0644 \u0643\u0644 \u0627\u0644\u0645\u0635\u0627\u062f\u0631" }, 200);
-  }
+  // Always return the ThetaData error so we can see it
+  return json({
+    ok: false,
+    configured: !!process.env.THETADATA_API_KEY,
+    source: "ThetaData",
+    error: lastThetaError || "ThetaData failed with no error message",
+    notice: "ThetaData \u0644\u0645 \u064a\u0631\u062c\u0639 \u0628\u064a\u0627\u0646\u0627\u062a. \u0627\u0644\u062e\u0637\u0623: " + (lastThetaError || "unknown"),
+    fetchedAt: new Date().toISOString()
+  }, 200);
 };
