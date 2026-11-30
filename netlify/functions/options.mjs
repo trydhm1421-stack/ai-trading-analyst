@@ -48,16 +48,15 @@ async function getThetaOptions(symbol, expiration) {
       if (!exp) { lastThetaError = "No future expirations found"; return null; }
     }
 
-    let chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
+    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
     if (!Array.isArray(chain) || !chain.length) {
-      chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
+      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
     }
     if (!Array.isArray(chain) || !chain.length) {
       lastThetaError = "No chain data for " + exp;
       return null;
     }
 
-    const sample = chain[0] || {};
     const map = (c) => ({
       contract: c.contract || c.symbol || `${symbol}${exp}${c.right||""}${c.strike||""}`,
       type: String(c.right || "").toLowerCase().startsWith("c") ? "call" : "put",
@@ -67,7 +66,7 @@ async function getThetaOptions(symbol, expiration) {
       last: c.last ?? null,
       volume: c.volume ?? null,
       openInterest: c.openInterest ?? null,
-      iv: c.impliedVolatility ?? c.iv ?? c.implied_volatility ?? null,
+      iv: c.impliedVolatility ?? c.iv ?? null,
       greeks: {
         delta: c.delta ?? null,
         gamma: c.gamma ?? null,
@@ -80,10 +79,8 @@ async function getThetaOptions(symbol, expiration) {
       source: "ThetaData",
       expiration: exp,
       expirations: [exp],
-      sampleKeys: Object.keys(sample),
-      sampleRaw: sample,
-      calls: chain.filter(x => String(x.right||"").toUpperCase().startsWith("C")).map(map).slice(0,5),
-      puts: chain.filter(x => String(x.right||"").toUpperCase().startsWith("P")).map(map).slice(0,5),
+      calls: chain.filter(x => String(x.right||"").toUpperCase().startsWith("C")).map(map),
+      puts: chain.filter(x => String(x.right||"").toUpperCase().startsWith("P")).map(map),
       greeksAvailable: true
     };
   } catch (e) {
@@ -100,7 +97,7 @@ export default async (req) => {
   const requestedExp = u.searchParams.get("expiration");
   const theta = await getThetaOptions(symbol, requestedExp);
   if (theta && (theta.calls?.length || theta.puts?.length)) {
-    return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, sampleKeys: theta.sampleKeys, sampleRaw: theta.sampleRaw, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData (\u0639\u064a\u0646\u0629)" });
+    return json({ ok:true, configured:true, source:theta.source, greeksAvailable:true, expiration:theta.expiration, expirations:theta.expirations, calls:theta.calls, puts:theta.puts, fetchedAt:new Date().toISOString(), notice:"\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0646 ThetaData" });
   }
 
   return json({
