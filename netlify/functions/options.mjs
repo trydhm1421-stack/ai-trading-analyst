@@ -18,23 +18,38 @@ async function getThetaClient() {
     return thetaClient;
   } catch (e) {
     lastThetaError = "Client init: " + (e.message || String(e));
-    console.error(lastThetaError);
     return null;
   }
+}
+
+function normalizeExp(exp) {
+  if (!exp) return null;
+  const s = String(exp).replace(/-/g, "");
+  return s.length === 8 ? s : null;
 }
 
 async function getThetaOptions(symbol, expiration) {
   const client = await getThetaClient();
   if (!client) return null;
   try {
-    let exp = expiration;
+    let exp = normalizeExp(expiration);
     if (!exp) {
       const exps = await client.marketData.optionListExpirations(symbol);
-      exp = Array.isArray(exps) ? exps[0] : (exps?.[0] || null);
-      if (!exp) { lastThetaError = "No expirations returned"; return null; }
+      const list = Array.isArray(exps) ? exps : [];
+      exp = normalizeExp(list[0]);
+      if (!exp) { lastThetaError = "No valid expirations"; return null; }
     }
-    const chain = await client.marketData.optionSnapshotQuote(symbol, exp);
-    if (!Array.isArray(chain) || !chain.length) { lastThetaError = "Empty chain"; return null; }
+
+    // Try snapshot quote
+    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
+    if (!Array.isArray(chain) || !chain.length) {
+      // Fallback to greeks snapshot if quote fails
+      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
+    }
+    if (!Array.isArray(chain) || !chain.length) {
+      lastThetaError = "No chain data for " + exp;
+      return null;
+    }
 
     const map = (c) => ({
       contract: c.contract || c.symbol || `${symbol}${exp}${c.right||""}${c.strike||""}`,
@@ -46,7 +61,7 @@ async function getThetaOptions(symbol, expiration) {
       volume: c.volume ?? null,
       openInterest: c.openInterest ?? null,
       iv: c.impliedVolatility ?? c.iv ?? null,
-      greeks: c.greeks ? { delta: c.greeks.delta??null, gamma: c.greeks.gamma??null, theta: c.greeks.theta??null, vega: c.greeks.vega??null } : null
+      greeks: c.greeks || (c.delta != null ? { delta: c.delta, gamma: c.gamma, theta: c.theta, vega: c.vega } : null)
     });
 
     return {
@@ -59,7 +74,6 @@ async function getThetaOptions(symbol, expiration) {
     };
   } catch (e) {
     lastThetaError = "Options call: " + (e.message || String(e));
-    console.error(lastThetaError);
     return null;
   }
 }
@@ -80,7 +94,7 @@ export default async (req) => {
     configured: !!process.env.THETADATA_API_KEY,
     source: "ThetaData",
     error: lastThetaError || "ThetaData failed",
-    notice: "ThetaData: " + (lastThetaError || "unknown error"),
+    notice: "ThetaData: " + (lastThetaError || "unknown"),
     fetchedAt: new Date().toISOString()
   }, 200);
 };
