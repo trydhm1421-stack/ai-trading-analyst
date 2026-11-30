@@ -28,23 +28,29 @@ function normalizeExp(exp) {
   return s.length === 8 ? s : null;
 }
 
+function isFuture(exp) {
+  const n = normalizeExp(exp);
+  if (!n) return false;
+  const today = new Date().toISOString().slice(0,10).replace(/-/g,"");
+  return n >= today;
+}
+
 async function getThetaOptions(symbol, expiration) {
   const client = await getThetaClient();
   if (!client) return null;
   try {
     let exp = normalizeExp(expiration);
-    if (!exp) {
+    if (!exp || !isFuture(exp)) {
       const exps = await client.marketData.optionListExpirations(symbol);
-      const list = Array.isArray(exps) ? exps : [];
-      exp = normalizeExp(list[0]);
-      if (!exp) { lastThetaError = "No valid expirations"; return null; }
+      const list = (Array.isArray(exps) ? exps : []).map(normalizeExp).filter(Boolean);
+      const future = list.filter(isFuture).sort();
+      exp = future[0] || null;
+      if (!exp) { lastThetaError = "No future expirations found"; return null; }
     }
 
-    // Try snapshot quote
-    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(() => null);
+    let chain = await client.marketData.optionSnapshotQuote(symbol, exp).catch(e => { lastThetaError = e.message; return null; });
     if (!Array.isArray(chain) || !chain.length) {
-      // Fallback to greeks snapshot if quote fails
-      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(() => null);
+      chain = await client.marketData.optionSnapshotGreeksFirstOrder(symbol, exp).catch(e => { lastThetaError = e.message; return null; });
     }
     if (!Array.isArray(chain) || !chain.length) {
       lastThetaError = "No chain data for " + exp;
